@@ -1,0 +1,27 @@
+include/csp/csp_debug.h
+  s_d3ecdfcd3ab2c2::t_c1c07eb3978a10 31-32
+src/csp_debug.c
+  s_d3ecdfcd3ab2c2::t_e10e3db53418b1 10
+src/csp_io.h
+  s_d3ecdfcd3ab2c2::t_6981b2b460a069 14-23
+src/csp_route.c
+  s_d3ecdfcd3ab2c2::t_df88d3774ce6b4 179-207,353,370-372,389-417
+unittests/conn_close_race.c
+  s_d3ecdfcd3ab2c2::t_75718da3b745d2 10,213-394,400,417-425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8815d5189962c8f62f57886befa58244a4fed18c",
+  "prompts": {},
+  "sessions": {
+    "s_d3ecdfcd3ab2c2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65524f91-e179-4213-9fe7-781ccf5a4cef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Petrov <ivan.petrov@endurosat.com>"
+    }
+  }
+}
