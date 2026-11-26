@@ -1,0 +1,26 @@
+src/csp_conn.c
+  s_d3ecdfcd3ab2c2::t_225a92027dd116 13,23-32,60-61,106-125,135-136,138,140-141,143,145-157,160-162,209-213,221-227,234-235,264-266,280-281,285-316
+  s_d3ecdfcd3ab2c2::t_45f8a034cea2c0 386
+src/csp_conn.h
+  s_d3ecdfcd3ab2c2::t_980e428a886aa2 83-94
+include/csp/csp.h
+  s_d3ecdfcd3ab2c2::t_9b088231032fcc 226-242
+unittests/conn_close_race.c
+  s_d3ecdfcd3ab2c2::t_551dd0cd6d7a5e 2,4-8,22-211,216,224-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37e6b11479e85a05d84776c9d154ccc6771c624e",
+  "prompts": {},
+  "sessions": {
+    "s_d3ecdfcd3ab2c2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65524f91-e179-4213-9fe7-781ccf5a4cef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
