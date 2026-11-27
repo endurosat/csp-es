@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_d3ecdfcd3ab2c2::t_fa5ab166012d2b 96-102
+src/arch/freertos/csp_semaphore.c
+  s_d3ecdfcd3ab2c2::t_e884d0745139e7 8,73-76,81-83,85-94,102-104
+src/arch/posix/csp_semaphore.c
+  s_d3ecdfcd3ab2c2::t_f93bf7c041422c 6,132-134,136-143
+src/csp_conn.c
+  s_d3ecdfcd3ab2c2::t_64bfc143f6b5fc 12,30,33-52,167,175,187,197,249,275,306,321,341,353
+src/csp_semaphore.h
+  s_d3ecdfcd3ab2c2::t_8ba025bc63dde3 66-73,82-94,98,101-112,115
+unittests/conn_close_race.c
+  s_d3ecdfcd3ab2c2::t_b9c5f349cb0967 26-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc22f941bb7777ff685b9e8f5fb5edb751d22260",
+  "prompts": {},
+  "sessions": {
+    "s_d3ecdfcd3ab2c2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65524f91-e179-4213-9fe7-781ccf5a4cef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Petrov <ivan.petrov@endurosat.com>"
+    }
+  }
+}
