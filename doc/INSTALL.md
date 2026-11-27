@@ -40,7 +40,8 @@ issue:
 ```
 
 When compiling for FreeRTOS, the path to the FreeRTOS header files must
-be specified with `--includes=PATH`.
+be specified with `--includes=PATH`. FreeRTOSConfig.h must set
+`configUSE_MUTEXES` to 1 and `configSUPPORT_STATIC_ALLOCATION` to 1.
 
 A number of optional features can be enabled by from the configure
 script.

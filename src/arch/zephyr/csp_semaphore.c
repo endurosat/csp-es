@@ -1,4 +1,5 @@
 #include "../../csp_semaphore.h"
+#include <csp/csp.h>
 #include <csp/csp_debug.h>
 
 #include <zephyr/kernel.h>
@@ -45,4 +46,18 @@ int csp_bin_sem_post_isr(csp_bin_sem_t * sem, int * unused) {
 	ARG_UNUSED(unused);
 
 	return csp_bin_sem_post(sem);
+}
+
+void csp_mutex_init(csp_mutex_t * mutex) {
+	(void)k_mutex_init(mutex);
+}
+
+int csp_mutex_lock(csp_mutex_t * mutex, unsigned int timeout) {
+	int ret = k_mutex_lock(mutex, (timeout == CSP_MAX_TIMEOUT) ? K_FOREVER : K_MSEC(timeout));
+
+	return csp_bin_sem_errno_to_csp(ret);
+}
+
+int csp_mutex_unlock(csp_mutex_t * mutex) {
+	return csp_bin_sem_errno_to_csp(k_mutex_unlock(mutex));
 }

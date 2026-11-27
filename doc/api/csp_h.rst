@@ -40,6 +40,7 @@ Interface Functions
 .. autocfunction:: csp.h::csp_sendto_reply
 .. autocfunction:: csp.h::csp_connect
 .. autocfunction:: csp.h::csp_close
+.. autocfunction:: csp.h::csp_close_if_idle
 .. autocfunction:: csp.h::csp_socket_close
 .. autocfunction:: csp.h::csp_conn_dport
 .. autocfunction:: csp.h::csp_conn_sport

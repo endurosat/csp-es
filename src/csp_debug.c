@@ -7,6 +7,7 @@ uint8_t csp_dbg_buffer_out;
 uint8_t csp_dbg_errno;
 uint8_t csp_dbg_conn_out;
 uint8_t csp_dbg_conn_ovf;
+uint8_t csp_dbg_conn_reopen;
 uint8_t csp_dbg_conn_noroute;
 uint8_t csp_dbg_can_errno;
 uint8_t csp_dbg_eth_errno;

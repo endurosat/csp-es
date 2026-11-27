@@ -31,6 +31,23 @@ enum DeviceType {
 
 #define __maybe_unused __attribute__((__unused__))
 
+/* Handle one packet of a connection */
+static void handle_packet(csp_conn_t *conn, csp_packet_t *packet) {
+	switch (csp_conn_dport(conn)) {
+	case SERVER_PORT:
+		/* Process packet here */
+		csp_print(CSP_LL_TRACE, "Packet received on SERVER_PORT: %s\n", (char *)packet->data);
+		csp_buffer_free(packet);
+		++server_received;
+		break;
+
+	default:
+		/* Call the default CSP service handler, handle pings, buffer use, etc. */
+		csp_service_handler(packet);
+		break;
+	}
+}
+
 /* Server task - handles requests from clients */
 void * server(void * param) {
 
@@ -60,23 +77,17 @@ void * server(void * param) {
 		/* Read packets on connection, timout is 100 mS */
 		csp_packet_t *packet;
 		while ((packet = csp_read(conn, 50)) != NULL) {
-			switch (csp_conn_dport(conn)) {
-			case SERVER_PORT:
-				/* Process packet here */
-				csp_print(CSP_LL_TRACE, "Packet received on SERVER_PORT: %s\n", (char *)packet->data);
-				csp_buffer_free(packet);
-				++server_received;
-				break;
-
-			default:
-				/* Call the default CSP service handler, handle pings, buffer use, etc. */
-				csp_service_handler(packet);
-				break;
-			}
+			handle_packet(conn, packet);
 		}
 
-		/* Close current connection */
-		csp_close(conn);
+		/* Close the connection only if no packet is waiting in it. A packet that
+		 * arrived after the last read leaves the connection open: read and handle
+		 * it, then try again. */
+		while (csp_close_if_idle(conn) == CSP_ERR_AGAIN) {
+			while ((packet = csp_read(conn, 50)) != NULL) {
+				handle_packet(conn, packet);
+			}
+		}
 	}
 
 	return NULL;

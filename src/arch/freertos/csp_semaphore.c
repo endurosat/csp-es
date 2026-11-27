@@ -5,6 +5,7 @@
 
 #include <csp/csp_debug.h>
 #include <csp/csp.h>
+#include <csp/csp_hooks.h>
 
 #if 1
 
@@ -63,3 +64,46 @@ int csp_bin_sem_post(csp_bin_sem_t * sem) {
 }
 
 #endif
+
+/* Mutex of the connection pool. A FreeRTOS mutex has priority inheritance: a low priority
+ * task that closes a connection cannot block the CSP router for longer than its own short
+ * locked step. */
+void csp_mutex_init(csp_mutex_t * mutex) {
+	mutex->handle = xSemaphoreCreateMutexStatic(&mutex->storage);
+	if (mutex->handle == NULL) {
+		csp_panic("Mutex init failed");
+		while (1);
+	}
+}
+
+int csp_mutex_lock(csp_mutex_t * mutex, unsigned int timeout) {
+
+	if (mutex->handle == NULL) {
+		/* Not initialised: csp_init() was not called */
+		return CSP_SEMAPHORE_ERROR;
+	}
+
+	if (timeout == CSP_MAX_TIMEOUT) {
+		/* portMAX_DELAY waits for ever only if INCLUDE_vTaskSuspend is 1; otherwise it is a
+		 * finite timeout (0xFFFF ticks with 16-bit ticks), so take again until locked */
+		while (xSemaphoreTake(mutex->handle, portMAX_DELAY) != pdPASS) {
+		}
+		return CSP_SEMAPHORE_OK;
+	}
+
+	if (xSemaphoreTake(mutex->handle, timeout / portTICK_PERIOD_MS) == pdPASS) {
+		return CSP_SEMAPHORE_OK;
+	}
+	return CSP_SEMAPHORE_ERROR;
+}
+
+int csp_mutex_unlock(csp_mutex_t * mutex) {
+
+	if (mutex->handle == NULL) {
+		return CSP_SEMAPHORE_ERROR;
+	}
+	if (xSemaphoreGive(mutex->handle) == pdPASS) {
+		return CSP_SEMAPHORE_OK;
+	}
+	return CSP_SEMAPHORE_ERROR;
+}

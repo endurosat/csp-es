@@ -61,3 +61,19 @@ int csp_bin_sem_post_isr(csp_bin_sem_t * sem, int * task_woken) {
 	}
 	return csp_bin_sem_post(sem);
 }
+
+/* Mutex of the connection pool. The timeout is not used: the locked steps are short. */
+void csp_mutex_init(csp_mutex_t * mutex) {
+	InitializeCriticalSection(mutex);
+}
+
+int csp_mutex_lock(csp_mutex_t * mutex, unsigned int timeout) {
+	(void)timeout;
+	EnterCriticalSection(mutex);
+	return CSP_SEMAPHORE_OK;
+}
+
+int csp_mutex_unlock(csp_mutex_t * mutex) {
+	LeaveCriticalSection(mutex);
+	return CSP_SEMAPHORE_OK;
+}

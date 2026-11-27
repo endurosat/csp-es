@@ -9,7 +9,9 @@
 #include <csp/arch/csp_time.h>
 #include <csp/csp_id.h>
 #include <csp/csp_debug.h>
+#include <csp/csp_hooks.h>
 #include "csp_macro.h"
+#include "csp_semaphore.h"
 #include "csp_rdp_queue.h"
 #include "csp_rdp.h"
 
@@ -18,6 +20,35 @@ static csp_conn_t arr_conn[CSP_CONN_MAX] __noinit;
 
 /* Used by csp_conn_allocate */
 static uint8_t csp_conn_last_given = 0;
+
+/* Makes "the connection is still open and still the endpoint of the packet, so enqueue it"
+ * in the router atomic with "flush the queue, then set the state to closed" in
+ * csp_conn_close() and with csp_close_if_idle(). Without it, the router can find an open
+ * connection, lose the CPU, and enqueue the packet after the close: the packet stays in the
+ * queue of a closed connection, or reaches the flow that reused the slot.
+ * Nothing that runs under this lock blocks or takes the lock again.
+ * Take and release it only with conn_lock_take() and conn_lock_release(). */
+static csp_mutex_t conn_lock;
+
+/* Lock the connection pool, waiting until locked. With CSP_MAX_TIMEOUT the lock cannot time
+ * out on any port, so a failure means misuse (a second lock by the same task, a lock from an
+ * ISR, use before csp_init()) or a corrupted lock. Continuing would break the mutual exclusion
+ * that this lock exists for, so stop, as csp_buffer_get_always() does when out of buffers. */
+static void conn_lock_take(void) {
+	if (csp_mutex_lock(&conn_lock, CSP_MAX_TIMEOUT) != CSP_SEMAPHORE_OK) {
+		csp_panic("Connection pool lock failed");
+		while (1);
+	}
+}
+
+/* Unlock the connection pool. A failure means that this task did not hold the lock; the lock
+ * then stays held, and the next lock would block the router for ever, so stop instead. */
+static void conn_lock_release(void) {
+	if (csp_mutex_unlock(&conn_lock) != CSP_SEMAPHORE_OK) {
+		csp_panic("Connection pool unlock failed");
+		while (1);
+	}
+}
 
 void csp_conn_check_timeouts(void) {
 #if (CSP_USE_RDP)
@@ -45,6 +76,10 @@ int csp_conn_enqueue_packet(csp_conn_t * conn, csp_packet_t * packet) {
 }
 
 void csp_conn_init(void) {
+
+	/* csp_init() calls this, so a second csp_init() initialises the lock again: no task may
+	 * hold the lock or use the connection pool then */
+	csp_mutex_init(&conn_lock);
 
 	const unsigned int outgoing_ports = csp_id_get_max_port() - CSP_PORT_MAX_BIND;
 	if (CSP_CONN_MAX > outgoing_ports) {
@@ -90,6 +125,26 @@ csp_conn_t * csp_conn_find_dport(unsigned int dport) {
 	return NULL;
 }
 
+/* True if the connection is the endpoint of a packet with this identifier (state not checked) */
+static bool csp_conn_matches(const csp_conn_t * conn, const csp_id_t * id) {
+
+	/* Outgoing connections are uniquely defined by the source port,
+	 * So only the incoming destination port must match. This means
+	 * that responses to broadcast addresses, are accepted as long
+	 * as the incoming port matches the unique source port of the
+	 * connection */
+	if (conn->type == CONN_CLIENT) {
+		return (conn->idin.dport == id->dport);
+	}
+
+	/* Incoming connections are uniquely defined by the source and
+	 * destination port, as well as the source node. Incoming
+	 * connections can never come from a broadcast address */
+	return ((conn->idin.dport == id->dport) &&
+			(conn->idin.sport == id->sport) &&
+			(conn->idin.src == id->src));
+}
+
 csp_conn_t * csp_conn_find_existing(csp_id_t * id) {
 
 	for (int i = 0; i < CSP_CONN_MAX; i++) {
@@ -99,51 +154,49 @@ csp_conn_t * csp_conn_find_existing(csp_id_t * id) {
 		if (conn->state != CONN_OPEN)
 			continue;
 
-		/**
-		 * This search looks verbose, Instead of a big if statement, it is written out as
-		 * conditions. This has been done for clarity. The least likely check is put first
-		 * for runtime speed improvement.
-		 * Also this is written using explicit fields, not bitmasks, in order to improve
-		 * portability and dual use between different header formats.
-		 */
-
-		/* Outgoing connections are uniquely defined by the source port,
-		 * So only the incoming destination port must match. This means
-		 * that responses to broadcast addresses, are accepted as long
-		 * as the incoming port matches the unique source port of the
-		 * connection */
-		if (conn->type == CONN_CLIENT) {
-
-			/* Connection must match dport */
-			if (conn->idin.dport != id->dport)
-				continue;
-
-		/* Incoming connections are uniquely defined by the source and
-		 * destination port, as well as the source node. Incoming
-		 * connections can never come from a broadcast address */
-		} else {
-
-			/* Connection must match dport */
-			if (conn->idin.dport != id->dport)
-				continue;
-
-			/* Connection must match sport */
-			if (conn->idin.sport != id->sport)
-				continue;
-
-			/* Connection must match source */
-			if (conn->idin.src != id->src)
-				continue;
-
+		if (csp_conn_matches(conn, id)) {
+			return conn;
 		}
-
-
-
-		/* All conditions found! */
-		return conn;
 	}
 
 	return NULL;
+}
+
+csp_conn_t * csp_conn_find_existing_copy(csp_id_t * id, bool * is_server, uint32_t * opts) {
+
+	conn_lock_take();
+
+	csp_conn_t * conn = csp_conn_find_existing(id);
+	if (conn != NULL) {
+		*is_server = (conn->type == CONN_SERVER);
+		*opts = conn->opts;
+	}
+
+	conn_lock_release();
+
+	return conn;
+}
+
+int csp_conn_deliver_packet(csp_conn_t * conn, csp_packet_t * packet) {
+
+	int ret;
+
+	if ((conn == NULL) || (packet == NULL))
+		return CSP_ERR_INVAL;
+
+	conn_lock_take();
+
+	if ((conn->state != CONN_OPEN) || !csp_conn_matches(conn, &packet->id)) {
+		/* Closed (and maybe given to another flow) after csp_conn_find_existing() */
+		ret = CSP_ERR_AGAIN;
+	} else {
+		/* Does not block: the enqueue timeout is 0 */
+		ret = csp_conn_enqueue_packet(conn, packet);
+	}
+
+	conn_lock_release();
+
+	return ret;
 }
 
 static int csp_conn_flush_rx_queue(csp_conn_t * conn) {
@@ -190,20 +243,36 @@ csp_conn_t * csp_conn_allocate(csp_conn_type_t type) {
 
 csp_conn_t * csp_conn_new(csp_id_t idin, csp_id_t idout, csp_conn_type_t type) {
 
+	/* The slot is open as soon as csp_conn_allocate() takes it, and the router can hold a
+	 * stale pointer to it. The lock makes csp_conn_deliver_packet() see the slot either
+	 * before it was taken or with its new identifiers and an empty queue. */
+	conn_lock_take();
+
 	/* Allocate connection structure */
 	csp_conn_t * conn = csp_conn_allocate(type);
 
 	if (conn) {
-		/* No lock is needed here, because nobody else *
-		 * has a reference to this connection yet.     */
 		csp_id_copy(&conn->idin, &idin);
 		csp_id_copy(&conn->idout, &idout);
 
+		/* Outgoing connections always use the pre-defined source port. It is set here,
+		 * under the lock, so that the open slot never matches a packet on another port */
+		if (type == CONN_CLIENT) {
+			conn->idout.sport = conn->sport_outgoing;
+			conn->idin.dport = conn->sport_outgoing;
+		}
+
 		conn->timestamp = csp_get_ms();
+
+		/* Clear what the previous user of the slot left; the caller sets its own values */
+		conn->dest_socket = NULL;
+		conn->opts = 0;
 
 		/* Ensure connection queue is empty */
 		csp_conn_flush_rx_queue(conn);
 	}
+
+	conn_lock_release();
 
 	return conn;
 }
@@ -233,6 +302,9 @@ int csp_conn_close(csp_conn_t * conn, uint8_t closed_by) {
 	}
 #endif
 
+	/* No packet can enter the queue between the flush and the state change */
+	conn_lock_take();
+
 	/* Ensure connection queue is empty */
 	csp_conn_flush_rx_queue(conn);
 
@@ -246,7 +318,41 @@ int csp_conn_close(csp_conn_t * conn, uint8_t closed_by) {
 	/* Set to closed */
 	conn->state = CONN_CLOSED;
 
+	conn_lock_release();
+
 	return CSP_ERR_NONE;
+}
+
+int csp_close_if_idle(csp_conn_t * conn) {
+
+	if ((conn == NULL) || (conn->state != CONN_OPEN)) {
+		return CSP_ERR_NONE;
+	}
+
+#if (CSP_USE_RDP)
+	/* RDP has its own close procedure: no change for RDP connections */
+	if ((conn->idin.flags & CSP_FRDP) || (conn->idout.flags & CSP_FRDP)) {
+		return csp_close(conn);
+	}
+#endif
+
+	int ret = CSP_ERR_NONE;
+
+	conn_lock_take();
+
+	if (conn->state != CONN_OPEN) {
+		/* Closed by another task after the check above: nothing to do */
+	} else if (csp_queue_size(conn->rx_queue) > 0) {
+		/* A packet came after the last read of the caller: keep the connection open */
+		ret = CSP_ERR_AGAIN;
+	} else {
+		/* The queue is empty, so there is nothing to flush */
+		conn->state = CONN_CLOSED;
+	}
+
+	conn_lock_release();
+
+	return ret;
 }
 
 csp_conn_t * csp_connect(uint8_t prio, uint16_t dest, uint8_t dport, uint32_t timeout, uint32_t opts) {
@@ -318,10 +424,8 @@ csp_conn_t * csp_connect(uint8_t prio, uint16_t dest, uint8_t dport, uint32_t ti
 		return NULL;
 	}
 
-	/* Outgoing connections always use pre-defined source port */
-	conn->idout.sport = conn->sport_outgoing;
-	conn->idin.dport = conn->sport_outgoing;
-	conn->dest_socket = NULL;
+	/* csp_conn_new() has set the source port of the outgoing connection and cleared
+	 * dest_socket */
 
 	/* Set connection options */
 	conn->opts = opts;

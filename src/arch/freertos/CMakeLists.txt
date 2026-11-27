@@ -39,11 +39,16 @@ typedef BaseType_t portBASE_TYPE;
 typedef struct {
     uint8_t dummy[64]; /* Placeholder for static queue storage */
 } StaticQueue_t;
+typedef StaticQueue_t StaticSemaphore_t;
 
 #define pdTRUE  1
 #define pdFALSE 0
 #define pdPASS  1
 #define pdFAIL  0
+
+/* Required by csp_mutex_t (src/csp_semaphore.h) */
+#define configUSE_MUTEXES 1
+#define configSUPPORT_STATIC_ALLOCATION 1
 
 #define portMAX_DELAY 0xFFFFFFFF
 #define portTICK_PERIOD_MS 1
@@ -64,6 +69,7 @@ static inline void xQueueReset(QueueHandle_t xQueue) { }
 static inline void vQueueDelete(QueueHandle_t xQueue) { }
 
 static inline SemaphoreHandle_t xSemaphoreCreateMutex(void) { return NULL; }
+static inline SemaphoreHandle_t xSemaphoreCreateMutexStatic(StaticSemaphore_t *pxMutexBuffer) { return NULL; }
 static inline BaseType_t xSemaphoreTake(SemaphoreHandle_t xSemaphore, TickType_t xTicksToWait) { return pdFAIL; }
 static inline BaseType_t xSemaphoreGive(SemaphoreHandle_t xSemaphore) { return pdFAIL; }
 static inline void vSemaphoreDelete(SemaphoreHandle_t xSemaphore) { }
