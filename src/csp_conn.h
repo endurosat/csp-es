@@ -80,10 +80,34 @@ struct csp_conn_s {
 
 
 int csp_conn_enqueue_packet(csp_conn_t * conn, csp_packet_t * packet);
+
+/**
+ * Enqueue a packet into a connection that the router found with csp_conn_find_existing().
+ * The check "the connection is still open and is still the endpoint of the packet" and the
+ * enqueue are atomic with csp_conn_close(), csp_close_if_idle() and csp_conn_new().
+ * The packet is not freed: on an error the caller still owns it.
+ * @param[in] conn connection
+ * @param[in] packet packet
+ * @return #CSP_ERR_NONE, #CSP_ERR_AGAIN if the connection was closed (and maybe reused) after
+ *         the lookup, #CSP_ERR_NOMEM if the queue is full, #CSP_ERR_INVAL for a NULL argument.
+ */
+int csp_conn_deliver_packet(csp_conn_t * conn, csp_packet_t * packet);
 void csp_conn_init(void);
 csp_conn_t * csp_conn_allocate(csp_conn_type_t type);
 
 csp_conn_t * csp_conn_find_existing(csp_id_t * id);
+
+/**
+ * Find the open connection of a packet, as csp_conn_find_existing(), and copy its type and
+ * options. The search and the copy are atomic with csp_conn_close(), csp_close_if_idle() and
+ * csp_conn_new(), so the copy belongs to the connection that was found, even if it closes and
+ * its slot is reused right after.
+ * @param[in] id identifier of the packet
+ * @param[out] is_server true if the connection is a server connection; not set if none is found
+ * @param[out] opts options of the connection; not set if none is found
+ * @return the connection, or NULL if no open connection matches
+ */
+csp_conn_t * csp_conn_find_existing_copy(csp_id_t * id, bool * is_server, uint32_t * opts);
 csp_conn_t * csp_conn_find_dport(unsigned int dport);
 
 csp_conn_t * csp_conn_new(csp_id_t idin, csp_id_t idout, csp_conn_type_t type);

@@ -224,6 +224,29 @@ csp_conn_t *csp_connect(uint8_t prio, uint16_t dst, uint8_t dst_port, uint32_t t
 int csp_close(csp_conn_t *conn);
 
 /**
+ * Close an idle connection, but only if no packet waits in its queue.
+ *
+ * Use it in a server that closes a connection after a read timeout. A request of the same client
+ * can arrive after the last read timed out. csp_close() discards it. This function does not: the
+ * check of the queue and the close are atomic with the delivery of packets by the router.
+ * - #CSP_ERR_NONE: the connection is closed, and a later packet of the client goes to a new
+ *   connection. For an RDP connection, the RDP close procedure has started: the connection closes
+ *   when it ends, as after csp_close().
+ * - #CSP_ERR_AGAIN: a packet waits. The connection stays open: read it, then call this function again.
+ *
+ * A request that arrives while the connection closes is given by the router to a new connection,
+ * which the server gets from csp_accept(): a server that keeps state per connection sees it as
+ * the first packet of a new connection.
+ *
+ * It works the same for client and server connections. RDP connections are closed with
+ * csp_close(), because RDP has its own close procedure.
+ *
+ * @param[in] conn connection. NULL or an already closed connection gives #CSP_ERR_NONE.
+ * @return #CSP_ERR_NONE or #CSP_ERR_AGAIN
+ */
+int csp_close_if_idle(csp_conn_t *conn);
+
+/**
  * Close a socket, freeing it's RX queue and unbinding it from the associated
  * port.
  *

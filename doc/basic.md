@@ -201,6 +201,19 @@ broken down into following steps:
 >     using e.g. `csp_send()`, or free the
 >     packet using `csp_buffer_free()`.
 
+### Closing a server connection
+
+`csp_close()` closes a connection at once, also when a packet is waiting
+in its queue. A server that stops reading after a timeout and then calls
+`csp_close()` can therefore lose a packet that arrived in between. Use
+`csp_close_if_idle()` instead: it closes the connection only if no packet
+waits in it and returns `CSP_ERR_NONE`. Otherwise it leaves the connection
+open and returns `CSP_ERR_AGAIN`; read and handle the waiting packets
+(with a timeout, so the loop does not spin) and call it again. See
+`examples/csp_server.c`. An RDP connection is closed at once, as with
+`csp_close()`, even if a packet waits, because RDP has its own close
+procedure.
+
 ## Routing table
 
 When a packet is routed, the destination address is looked up in the

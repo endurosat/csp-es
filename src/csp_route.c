@@ -176,12 +176,59 @@ __weak void csp_input_hook(csp_iface_t * iface, csp_packet_t * packet) {
 #endif
 }
 
+/**
+ * Make a new server connection for the first packet of a client on a listening socket.
+ * @return the connection (open, not yet in the socket queue), or NULL if the pool is empty
+ */
+static csp_conn_t * csp_route_new_conn(csp_socket_t * socket, csp_packet_t * packet) {
+
+	csp_id_t idout;
+	idout.pri = packet->id.pri;
+	idout.src = packet->id.dst;
+	idout.dst = packet->id.src;
+	idout.dport = packet->id.sport;
+	idout.sport = packet->id.dport;
+	idout.flags = packet->id.flags;
+
+	csp_conn_t * conn = csp_conn_new(packet->id, idout, CONN_SERVER);
+	if (conn != NULL) {
+		/* Store the socket queue and options */
+		conn->dest_socket = socket;
+		conn->opts = socket->opts;
+	}
+
+	return conn;
+}
+
+__weak void csp_route_conn_found_hook(csp_conn_t * conn, csp_packet_t * packet) {
+	(void)conn;
+	(void)packet;
+}
+
+/* The security check verified every CRC32 and HMAC that the packet carries, and leaves its
+ * flags set. Return true if the packet also meets the requirements of a socket whose options
+ * the check did not use */
+static bool csp_route_meets_socket_opts(uint32_t socket_opts, const csp_packet_t * packet) {
+	if ((socket_opts & CSP_SO_CRC32REQ) && !(packet->id.flags & CSP_FCRC32)) {
+		return false;
+	}
+	if ((socket_opts & CSP_SO_HMACREQ) && !(packet->id.flags & CSP_FHMAC)) {
+		return false;
+	}
+	if ((socket_opts & CSP_SO_RDPREQ) && !(packet->id.flags & CSP_FRDP)) {
+		return false;
+	}
+	return true;
+}
+
 int csp_route_work(void) {
 
 	csp_qfifo_t input;
 	csp_packet_t * packet;
 	csp_conn_t * conn;
 	csp_socket_t * socket;
+	bool found_server = false;
+	bool reopened = false;
 
 #if (CSP_USE_RDP)
 	/* Check connection timeouts (currently only for RDP) */
@@ -302,7 +349,11 @@ int csp_route_work(void) {
 	}
 
 	/* Search for an existing connection */
-	conn = csp_conn_find_existing(&packet->id);
+	/* Copy the type and the options together with the search. The connection can close at any
+	 * time after it (the security check takes long for a large packet), and its slot can then
+	 * belong to another flow with another type and other options */
+	uint32_t conn_opts = 0;
+	conn = csp_conn_find_existing_copy(&packet->id, &found_server, &conn_opts);
 	if (NULL == conn) { // If this is an incoming packet on a new connection
 		/* Reject packet if no matching socket is found */
 		if (!socket) {
@@ -321,16 +372,7 @@ int csp_route_work(void) {
 		}
 
 		/* New incoming connection accepted */
-		csp_id_t idout;
-		idout.pri = packet->id.pri;
-		idout.src = packet->id.dst;
-		idout.dst = packet->id.src;
-		idout.dport = packet->id.sport;
-		idout.sport = packet->id.dport;
-		idout.flags = packet->id.flags;
-
-		/* Create connection */
-		conn = csp_conn_new(packet->id, idout, CONN_SERVER);
+		conn = csp_route_new_conn(socket, packet);
 		if (!conn) {
 			csp_print(CSP_LL_TRACE, "Routing: Discarding packet - failed to create connection (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
 					  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
@@ -339,13 +381,12 @@ int csp_route_work(void) {
 			return CSP_ERR_NONE;
 		}
 
-		/* Store the socket queue and options */
-		conn->dest_socket = socket;
-		conn->opts = socket->opts;
-
 	} else {  // Packet is to existing connection */
+		/* Tests close the connection here; see csp_route_conn_found_hook() */
+		csp_route_conn_found_hook(conn, packet);
+
 		/* Run security check on incoming packet */
-		if (csp_route_security_check(conn->opts, input.iface, packet) != CSP_ERR_NONE) {
+		if (csp_route_security_check(conn_opts, input.iface, packet) != CSP_ERR_NONE) {
 			csp_print(CSP_LL_TRACE, "Routing: Discarding packet - failed security check (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
 					  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
 			csp_buffer_free(packet);
@@ -367,10 +408,43 @@ int csp_route_work(void) {
 #endif
 
 	/* Otherwise, enqueue directly */
-	if (csp_conn_enqueue_packet(conn, packet) != CSP_ERR_NONE) {
-		csp_print(CSP_LL_TRACE, "Routing: Discarding packet - connection queue is full (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
-				  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
-		csp_dbg_conn_ovf++;
+	int result = csp_conn_deliver_packet(conn, packet);
+
+	if ((result == CSP_ERR_AGAIN) && found_server && (socket != NULL) &&
+	    csp_route_meets_socket_opts(socket->opts, packet)) {
+		/* The server connection was closed after the search above (for example by a server
+		 * that closes an idle connection), and its slot may already belong to another flow.
+		 * Give the packet to the socket in a new connection, as if it had come after the
+		 * close. The security check above used the options of the closed connection, which
+		 * can differ from those of this socket: the connection was made through a CSP_ANY
+		 * socket, or the socket's options changed. The check is not run again, because it
+		 * has removed the CRC32 or HMAC trailer from the packet, so the packet goes to the
+		 * socket only if it meets the socket's requirements (csp_route_meets_socket_opts()).
+		 * A client connection is not replaced: its options are not the socket's, and its
+		 * owner closed it. */
+		conn = csp_route_new_conn(socket, packet);
+		if (conn != NULL) {
+			result = csp_conn_deliver_packet(conn, packet);
+			if (result == CSP_ERR_NONE) {
+				reopened = true;
+			} else if (result != CSP_ERR_AGAIN) {
+				/* On CSP_ERR_AGAIN somebody else closed it, and the slot may belong to
+				 * another flow */
+				csp_close(conn);
+			}
+		}
+	}
+
+	if (result != CSP_ERR_NONE) {
+		if (result == CSP_ERR_AGAIN) {
+			/* Closed connection: a client connection, no socket, or no free connection */
+			csp_print(CSP_LL_TRACE, "Routing: Discarding packet - connection closed during delivery (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
+					  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
+		} else {
+			/* csp_conn_deliver_packet() counted a full queue in csp_dbg_conn_ovf */
+			csp_print(CSP_LL_TRACE, "Routing: Discarding packet - connection queue is full (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
+					  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
+		}
 		csp_buffer_free(packet);
 		return CSP_ERR_NONE;
 	}
@@ -383,6 +457,10 @@ int csp_route_work(void) {
 			csp_dbg_conn_ovf++;
 			csp_close(conn);
 			return CSP_ERR_NONE;
+		}
+
+		if (reopened) {
+			csp_dbg_conn_reopen++;
 		}
 
 #if ENABLE_ON_CONNECT_SOCKET_CALLBACK

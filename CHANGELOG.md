@@ -37,6 +37,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for the virtual node simulator web interface.
 - **CSP trace parsing without timestamp** — `utils/parse_csp_can.py` now
   handles CSP trace lines that omit a leading timestamp.
+- **Close a connection only if it is idle** — New `csp_close_if_idle()` closes a
+  connection only when no packet waits in its queue (`CSP_ERR_NONE`); otherwise
+  it leaves the connection open and returns `CSP_ERR_AGAIN`, so a server can
+  read the waiting packet instead of losing it. A `NULL` or already closed
+  connection gives `CSP_ERR_NONE`; an RDP connection is closed like
+  `csp_close()`. The server example uses it.
+- **Connection reopen counter** — New debug counter `csp_dbg_conn_reopen`
+  counts packets given to a new connection because their connection closed,
+  counted once the new connection is in the socket's accept queue.
 
 ### Fixed
 
@@ -57,6 +66,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   field). Added CMake build-time `FATAL_ERROR` guard and runtime modulo wrapping
   in `csp_conn_init()` to prevent out-of-range port assignment even if
   misconfigured.
+- **Packet lost when its connection closed during delivery** — The router could
+  find an open connection for a packet, the connection could then close (for
+  example a server closing an idle connection after a read timeout), and the
+  packet was queued into the closed connection and lost, or reached another flow
+  that had reused the connection slot. A lock on the connection pool now makes
+  "still open and still the packet's connection, then queue" atomic with the
+  close. If a server connection closed in between, the router gives the packet
+  to a new connection on the same listening socket, if the packet meets the
+  socket's CRC32 and HMAC requirements. If no connection is free, the packet is
+  dropped as before. RDP packets are delivered as before, without this
+  protection.
+- **Connection queue overflow counted twice** — When the queue of a connection
+  was full, both the queue function and the router incremented
+  `csp_dbg_conn_ovf`. The router now leaves the count to the queue function, so
+  each dropped packet counts once.
 
 ### Changed
 
@@ -64,6 +88,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now include packet identity fields (`src`, `dst`, `dport`, `sport`, `iface`)
   for improved debugging visibility.
 - Dead CMake code removed from `CMakeLists.txt`.
+- **FreeRTOS configuration** — FreeRTOS builds now need `configUSE_MUTEXES = 1`:
+  the connection pool lock is a static FreeRTOS mutex (Zephyr uses a `k_mutex`,
+  Windows a critical section, POSIX a pthread mutex). `configSUPPORT_STATIC_ALLOCATION = 1`
+  was already needed for the static queues. The build stops with an `#error`
+  that names both settings if one is missing.
+- **Connection pool lock failures** — If the connection pool lock cannot be
+  locked or unlocked, CSP calls `csp_panic()` and does not return: a failure
+  means misuse or a corrupted lock, and continuing would break the mutual
+  exclusion. On POSIX the lock is an error-checking mutex, so a second lock by
+  the same thread or an unlock by another thread is reported instead of a
+  deadlock. On FreeRTOS a wait for the lock does not time out, also when
+  `INCLUDE_vTaskSuspend` is 0.
 
 ---
 

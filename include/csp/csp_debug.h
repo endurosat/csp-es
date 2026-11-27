@@ -28,6 +28,10 @@ extern "C" {
 extern uint8_t csp_dbg_buffer_out;
 extern uint8_t csp_dbg_conn_out;
 extern uint8_t csp_dbg_conn_ovf;
+/** Packets whose server connection closed during delivery and that the router gave to the
+ *  listening socket in a new connection: counted once the new connection is in the socket's
+ *  accept queue */
+extern uint8_t csp_dbg_conn_reopen;
 extern uint8_t csp_dbg_conn_noroute;
 extern uint8_t csp_dbg_inval_reply;
 

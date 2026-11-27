@@ -11,6 +11,7 @@ if(CHECK_FOUND)
     routing_enable_disable.c
     csp_version.c
     dedup.c
+    conn_close_race.c
   )
 
   # Register with CTest so `ctest` can discover and run the binary.

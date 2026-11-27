@@ -3,7 +3,9 @@
 #include <inttypes.h>
 #include <csp/csp.h>
 #include <csp/csp_debug.h>
+#include <csp/csp_hooks.h>
 
+#include <pthread.h>
 #include <time.h>
 
 #ifdef __APPLE__
@@ -126,3 +128,26 @@ int csp_bin_sem_post(csp_bin_sem_t * sem) {
 }
 
 #endif
+
+/* Mutex of the connection pool (POSIX and macOS). The timeout is not used: the locked steps are
+ * short. The mutex checks errors: a second lock by the same thread and an unlock by a thread
+ * that does not hold it return an error instead of a deadlock or undefined behaviour. */
+void csp_mutex_init(csp_mutex_t * mutex) {
+	pthread_mutexattr_t attr;
+	if ((pthread_mutexattr_init(&attr) != 0) ||
+	    (pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK) != 0) ||
+	    (pthread_mutex_init(mutex, &attr) != 0)) {
+		csp_panic("Mutex init failed");
+		while (1);
+	}
+	pthread_mutexattr_destroy(&attr);
+}
+
+int csp_mutex_lock(csp_mutex_t * mutex, unsigned int timeout) {
+	(void)timeout;
+	return (pthread_mutex_lock(mutex) == 0) ? CSP_SEMAPHORE_OK : CSP_SEMAPHORE_ERROR;
+}
+
+int csp_mutex_unlock(csp_mutex_t * mutex) {
+	return (pthread_mutex_unlock(mutex) == 0) ? CSP_SEMAPHORE_OK : CSP_SEMAPHORE_ERROR;
+}
