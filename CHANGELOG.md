@@ -49,6 +49,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **CAN reassembly list use-after-free** — `csp_can_pbuf_cleanup()` reads the
+  next link before it returns a timed-out buffer to the pool, and
+  `csp_can_pbuf_free()` stops after it unlinks its buffer, so the list no longer
+  keeps or reads a freed buffer. When two unfinished packets expired in one
+  cleanup pass, the list could end up linked to itself and `csp_can_rx()` never
+  returned (OIG-1318).
 - **Deduplication dropping valid CRC32 packets** — `csp_dedup_is_duplicate()`
   no longer includes the CRC32 trailer of a `CSP_FCRC32` packet in its hash.
   From a sender whose CRC32 covers the header (CSP 2.1 style, e.g. esvio), the
