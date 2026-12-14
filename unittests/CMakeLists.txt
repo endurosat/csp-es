@@ -13,6 +13,7 @@ if(CHECK_FOUND)
     dedup.c
     conn_close_race.c
     can_pbuf.c
+    can_tx_error.c
   )
 
   # Register with CTest so `ctest` can discover and run the binary.

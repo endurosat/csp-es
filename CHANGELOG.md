@@ -67,6 +67,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   checked (the oldest entry was skipped before, so 16 entries held 15).
   The internal `csp_dedup_is_duplicate()`, which stamped the packet when it was
   called, is removed: nothing in the library called it any more.
+- **CAN `tx_error` counted twice per refused packet** — `csp_can1_tx()` and
+  `csp_can2_tx()` incremented `iface->tx_error` when the driver refused a frame,
+  and `csp_send_direct_iface()` incremented it again for the same failed send.
+  `csp_can1_tx()` and `csp_can2_tx()` no longer count it, so `tx_error` now goes up by one
+  per refused packet (OIG-1339). A unit test sends through a CAN interface whose driver
+  refuses a frame and checks the single count.
 - **CAN reassembly list use-after-free** — `csp_can_pbuf_cleanup()` reads the
   next link before it returns a timed-out buffer to the pool, and
   `csp_can_pbuf_free()` stops after it unlinks its buffer, so the list no longer

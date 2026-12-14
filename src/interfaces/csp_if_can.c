@@ -217,8 +217,7 @@ static int csp_can1_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 
 	/* Send first frame */
 	if ((tx_func)(iface->driver_data, can_id, frame_buf, CFP1_DATA_OFFSET + data_bytes) != CSP_ERR_NONE) {
-		iface->tx_error++;
-		/* Does not free on return */
+		/* Does not free on return; the caller (csp_send_direct_iface) counts tx_error once */
 		return CSP_ERR_DRIVER;
 	}
 
@@ -245,8 +244,7 @@ static int csp_can1_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 
 		/* Send frame */
 		if ((tx_func)(iface->driver_data, can_id, packet->data + tx_count - data_bytes, data_bytes) != CSP_ERR_NONE) {
-			iface->tx_error++;
-			/* Does not free on return */
+			/* Does not free on return; the caller (csp_send_direct_iface) counts tx_error once */
 			return CSP_ERR_DRIVER;
 		}
 	}
@@ -419,8 +417,7 @@ static int csp_can2_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 
 	/* Send first frame now */
 	if ((ifdata->tx_func)(iface->driver_data, can_id, frame_buf, frame_buf_inp) != CSP_ERR_NONE) {
-		iface->tx_error++;
-		/* Does not free on return */
+		/* Does not free on return; the caller (csp_send_direct_iface) counts tx_error once */
 		return CSP_ERR_DRIVER;
 	}
 
@@ -447,8 +444,7 @@ static int csp_can2_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 
 		/* Send frame */
 		if ((ifdata->tx_func)(iface->driver_data, can_id, packet->data + tx_count, data_bytes) != CSP_ERR_NONE) {
-			iface->tx_error++;
-			/* Does not free on return */
+			/* Does not free on return; the caller (csp_send_direct_iface) counts tx_error once */
 			return CSP_ERR_DRIVER;
 		}
 

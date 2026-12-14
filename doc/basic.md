@@ -320,7 +320,12 @@ When CSP needs to send a packet, it calls
 `nexthop` on the interface returned by
 route lookup. If the interface succeeds in sending the packet, it must
 free the packet. In case of failure, the packet must not be freed by the
-interface. The original idea was, that the packet could be retried later
+interface, and the interface must not count the failure either: it returns an
+error code, and `csp_send_direct_iface()` increments `iface->tx_error` once for
+the packet. The CAN interface follows this rule. The Ethernet and RF interfaces
+(`csp_if_eth.c`, `csp_if_rf.c`) do not yet: they also increment `tx_error`
+themselves before they return the error, so a failed packet counts twice there
+(SI-839). The original idea was, that the packet could be retried later
 on, without having to re-create the packet again. However, the current
 implementation does not yet fully support this as some interfaces
 modify the header (endian conversion) or data (adding CRC32).
