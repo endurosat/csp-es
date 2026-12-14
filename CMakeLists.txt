@@ -137,6 +137,12 @@ endif()
 
 set(CSP_RDP_MAX_WINDOW 5 CACHE STRING "Max window size for RDP")
 set(CSP_RTABLE_SIZE 10 CACHE STRING "Number of elements in routing table")
+set(CSP_DEDUP_COUNT 16 CACHE STRING "Number of packets the deduplication ring remembers (power of two)")
+# #cmakedefine writes #undef for a value CMake reads as false (0, OFF, empty), and the header would
+# then fall back to 16 without a word: refuse anything but a positive number here
+if(NOT CSP_DEDUP_COUNT MATCHES "^[1-9][0-9]*$")
+  message(FATAL_ERROR "CSP_DEDUP_COUNT must be a positive power of two, got '${CSP_DEDUP_COUNT}'")
+endif()
 
 set(CSP_USE_RDP ON CACHE BOOL "Reliable Datagram Protocol")
 set(CSP_USE_HMAC ON CACHE BOOL "Hash-based message authentication code")

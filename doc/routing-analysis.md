@@ -116,7 +116,16 @@ This is commonly used for **redundant physical networks** (e.g., dual CAN buses)
 
 1. **Same subnet configuration**: Both interfaces must have identical `addr` and `netmask`
 2. **Packet duplication**: When sending, packets are cloned and sent on ALL matching interfaces
-3. **Deduplication required**: Enable `csp_conf.dedup` to prevent processing duplicate packets
+3. **Deduplication required**: Enable `csp_conf.dedup` to prevent processing duplicate packets.
+   A copy is caught only when it is received at most `CSP_DEDUP_WINDOW_MS` (100 ms) before or
+   after its original (receive time, stamped by `csp_qfifo_write()`), and while the original is
+   still among the last `CSP_DEDUP_COUNT` packets stored in the dedup ring. Only packets judged
+   new are stored, by the router and the bridge alike, so a dropped copy takes no slot. Make
+   `CSP_DEDUP_COUNT` (build option, default 16, a power of two) larger than the number of new
+   packets stored between an original and its copy: the peak packet rate times the delay between
+   the links, and the packets a receiver passes on from one link before the other's (a backlog
+   drained link by link after a stall). With 16 entries the original holds until 15 newer packets
+   are stored, so a copy 90 ms behind is missed above about 178 packets/s (16 / 0.09 s).
 
 ### Split Horizon Mechanism
 

@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`CSP_DEDUP_COUNT` build option** — the number of packets the deduplication
+  ring remembers is now set like the other sizing options: CMake cache variable
+  `CSP_DEDUP_COUNT`, meson option `dedup_count`, waf `--with-dedup-count`, all
+  written to `csp/autoconfig.h`. Default 16 (unchanged), a power of two. Make it
+  larger than the number of new packets stored between an original and its copy:
+  the peak packet rate times the delay between the links, and the packets a
+  receiver passes on from one link before the other's (OIG-1282). CMake refuses
+  a value it would read as false (0, OFF, empty) rather than build 16.
 - **Runtime version reporting API** — New `csp_get_version()` function
   (`include/csp/csp_version.h`, `src/csp_version.c`) returns a pointer to a
   static `csp_version_info_t` struct containing `major`, `minor`, `patch`, and a
@@ -49,6 +57,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Deduplication used the processing time instead of the receive time** — the router
+  stamped each packet with `csp_get_ms()` when it took it from the router queue,
+  so under load two copies that arrived less than `CSP_DEDUP_WINDOW_MS` (100 ms)
+  apart could be stamped more than 100 ms apart and both were delivered (a
+  request sent on two links ran twice). `csp_qfifo_write()` now records the
+  receive time in `csp_qfifo_t.rx_ms`, and the router and bridge pass it to the
+  new `csp_dedup_is_duplicate_at()`. The window is symmetric, and the whole ring is
+  checked (the oldest entry was skipped before, so 16 entries held 15).
+  The internal `csp_dedup_is_duplicate()`, which stamped the packet when it was
+  called, is removed: nothing in the library called it any more.
 - **CAN reassembly list use-after-free** — `csp_can_pbuf_cleanup()` reads the
   next link before it returns a timed-out buffer to the pool, and
   `csp_can_pbuf_free()` stops after it unlinks its buffer, so the list no longer

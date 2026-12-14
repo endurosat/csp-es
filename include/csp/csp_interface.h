@@ -62,6 +62,9 @@ struct csp_iface_s {
  * .. note:: EXTREMELY IMPORTANT: \a pxTaskWoken must ALWAYS be NULL if called from task, and ALWAYS
  *			 be NON NULL if called from ISR. If this condition is met, this call is completely thread-safe
  *
+ * The receive time (csp_get_ms(), or csp_get_ms_isr() from an ISR) is recorded with the packet:
+ * deduplication judges its window on it, not on the time the router takes the packet.
+ *
  * This function is fire and forget, it returns void, meaning that the \a packet will always be
  * either accepted or dropped, so the memory will always be freed.
  *
