@@ -42,7 +42,7 @@ void csp_bridge_work(void) {
 		return;
 	}
 
-	if (csp_dedup_is_duplicate(packet)) {
+	if (csp_dedup_is_duplicate_at(packet, input.rx_ms)) {
 		csp_print(CSP_LL_TRACE, "Retrieved packet is a duplicate\n");
 		csp_buffer_free(packet);
 		return;

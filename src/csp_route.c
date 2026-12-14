@@ -259,7 +259,7 @@ int csp_route_work(void) {
 	if ((csp_conf.dedup == CSP_DEDUP_ALL) ||
 		((is_to_me) && (csp_conf.dedup == CSP_DEDUP_INCOMING)) ||
 		((!is_to_me) && (csp_conf.dedup == CSP_DEDUP_FWD))) {
-		if (csp_dedup_is_duplicate(packet)) {
+		if (csp_dedup_is_duplicate_at(packet, input.rx_ms)) {
 			csp_print(CSP_LL_TRACE, "Deduplication: Discarding duplicate packet (src=%u dst=%u dp=%u sp=%u iface=%s)\n",
 				  packet->id.src, packet->id.dst, packet->id.dport, packet->id.sport, input.iface->name);
 

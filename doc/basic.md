@@ -332,4 +332,5 @@ received data, e.g. `csp_can_rx()`. The
 interface will convert/copy the data into a packet (e.g. by assembling
 all CAN frames). Once a complete packet is received, the packet is
 queued for later CSP processing, by calling
-`csp_qfifo_write()`.
+`csp_qfifo_write()`, which also records the receive time: deduplication
+judges its window on that time, not on when the router takes the packet.

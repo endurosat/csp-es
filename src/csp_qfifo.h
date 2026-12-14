@@ -18,6 +18,7 @@ void csp_qfifo_init(void);
 typedef struct {
 	csp_iface_t * iface;
 	csp_packet_t * packet;
+	uint32_t rx_ms;  //!< when the interface handed the packet over, csp_get_ms() or from an ISR csp_get_ms_isr(): deduplication judges its window on it
 } csp_qfifo_t;
 
 /**
