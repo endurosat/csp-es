@@ -112,8 +112,9 @@ RUN apt-get install -y --no-install-recommends \
 # Clean up apt cache
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Install uv (fast Python package/venv manager)
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+# Install uv (fast Python package/venv manager) from its official image,
+# pinned by version and digest
+COPY --from=ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 /uv /uvx /root/.local/bin/
 ENV PATH="/root/.local/bin:${PATH}"
 # Store uv-managed Pythons in a world-accessible location so --user runs work
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python

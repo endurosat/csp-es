@@ -24,6 +24,7 @@ jobs:
       - name: Checkout merged-base
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.base.ref }}
 
       - name: Build and Dump ABI for `merged-base` version
@@ -34,6 +35,7 @@ jobs:
       - name: Checkout Current PR
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           fetch-depth: 0
           ref: ${{github.event.pull_request.head.ref}}
           repository: ${{github.event.pull_request.head.repo.full_name}}

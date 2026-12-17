@@ -14,6 +14,7 @@ Suite * dedup_suite(void);
 Suite * conn_close_race_suite(void);
 Suite * can_pbuf_suite(void);
 Suite * can_tx_error_suite(void);
+Suite * conn_print_table_suite(void);
 
 static struct option long_options[] = {
     {"verbose", no_argument, 0, 'V'},
@@ -61,6 +62,7 @@ int main(int argc, char *argv[])
 	srunner_add_suite(sr, conn_close_race_suite());
 	srunner_add_suite(sr, can_pbuf_suite());
 	srunner_add_suite(sr, can_tx_error_suite());
+	srunner_add_suite(sr, conn_print_table_suite());
 
 	srunner_run_all(sr, print_verbosity);
 	number_failed = srunner_ntests_failed(sr);

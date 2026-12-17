@@ -172,9 +172,9 @@ function updateNodesTable(nodes) {
                 const isDefault = iface.is_default ? ' <span class="badge bg-success" style="font-size: 0.7em;">default</span>' : '';
                 interfacesHtml += `
                     <div class="interface-item">
-                        <span class="interface-name">${iface.name}:</span>
-                        <span class="interface-addr">${iface.address}</span>
-                        <span class="badge bg-secondary interface-proxy">${proxyBadge}</span>${isDefault}
+                        <span class="interface-name">${escapeHtml(iface.name)}:</span>
+                        <span class="interface-addr">${escapeHtml(iface.address)}</span>
+                        <span class="badge bg-secondary interface-proxy">${escapeHtml(proxyBadge)}</span>${isDefault}
                     </div>
                 `;
             });
@@ -184,12 +184,12 @@ function updateNodesTable(nodes) {
         }
 
         row.innerHTML = `
-            <td><strong>${node.name}</strong></td>
+            <td><strong>${escapeHtml(node.name)}</strong></td>
             <td>${interfacesHtml}</td>
-            <td>${node.description || '-'}</td>
-            <td><span class="badge ${getStatusClass(node.status)}">${node.status || 'Unknown'}</span></td>
+            <td>${escapeHtml(node.description || '-')}</td>
+            <td><span class="badge ${getStatusClass(node.status)}">${escapeHtml(node.status || 'Unknown')}</span></td>
             <td>
-                <button class="btn btn-sm btn-primary" onclick="viewNodeLog('${node.name}')">
+                <button class="btn btn-sm btn-primary" onclick="viewNodeLog(${jsArg(node.name)})">
                     <i class="bi bi-file-text"></i> View Log
                 </button>
             </td>
@@ -206,7 +206,7 @@ function updateNodesStatus(nodes) {
         rows.forEach(row => {
             if (row.cells[0] && row.cells[0].textContent === node.name) {
                 const statusCell = row.cells[3];
-                statusCell.innerHTML = `<span class="badge ${getStatusClass(node.status)}">${node.status}</span>`;
+                statusCell.innerHTML = `<span class="badge ${getStatusClass(node.status)}">${escapeHtml(node.status)}</span>`;
             }
         });
     });
@@ -428,22 +428,22 @@ function addNodeLog(nodeName) {
     logCard.innerHTML = `
         <div class="card-header d-flex justify-content-between align-items-center bg-dark text-white">
             <h6 class="mb-0">
-                <i class="bi bi-file-text"></i> ${nodeName}
+                <i class="bi bi-file-text"></i> ${escapeHtml(nodeName)}
             </h6>
             <div>
-                <button class="btn btn-sm btn-outline-warning me-2" onclick="clearNodeLog('${nodeName}')" title="Clear log display">
+                <button class="btn btn-sm btn-outline-warning me-2" onclick="clearNodeLog(${jsArg(nodeName)})" title="Clear log display">
                     <i class="bi bi-eraser"></i> Clear
                 </button>
-                <a href="/api/logs/${nodeName}" class="btn btn-sm btn-outline-light me-2" download>
+                <a href="/api/logs/${escapeHtml(encodeURIComponent(nodeName))}" class="btn btn-sm btn-outline-light me-2" download>
                     <i class="bi bi-download"></i> Download
                 </a>
-                <button class="btn btn-sm btn-outline-light" onclick="removeNodeLog('${nodeName}')">
+                <button class="btn btn-sm btn-outline-light" onclick="removeNodeLog(${jsArg(nodeName)})">
                     <i class="bi bi-x-lg"></i> Close
                 </button>
             </div>
         </div>
         <div class="card-body p-0">
-            <div id="log-output-${nodeName}" class="log-output"></div>
+            <div id="log-output-${escapeHtml(nodeName)}" class="log-output"></div>
         </div>
     `;
 

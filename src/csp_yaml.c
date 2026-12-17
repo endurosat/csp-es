@@ -13,6 +13,10 @@
 #include <csp/drivers/usart.h>
 #include <csp/csp_debug.h>
 #include <yaml.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdlib.h>
 
 struct data_s {
 	char * name;
@@ -34,6 +38,19 @@ static void csp_yaml_start_if(struct data_s * data) {
 	memset(data, 0, sizeof(struct data_s));
 }
 
+/* Parse a decimal number from 0 to max; anything else is an error */
+static bool csp_yaml_parse_uint(const char * key, const char * str, unsigned long max, unsigned int * value) {
+	char * end = NULL;
+	errno = 0;
+	long parsed = strtol(str, &end, 10);
+	if ((errno != 0) || (end == str) || (*end != '\0') || (parsed < 0) || ((unsigned long)parsed > max)) {
+		csp_print(CSP_LL_ERROR, "  invalid %s: %s (0 to %lu)\n", key, str, max);
+		return false;
+	}
+	*value = (unsigned int)parsed;
+	return true;
+}
+
 static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 	/* Sanity checks */
 	if ((!data->name) || (!data->driver) || (!data->addr) || (!data->netmask)) {
@@ -43,7 +60,12 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 
 	csp_iface_t * iface;
 
-	int addr = atoi(data->addr);
+	unsigned int addr;
+	unsigned int netmask;
+	if (!csp_yaml_parse_uint("addr", data->addr, csp_id_get_max_nodeid(), &addr) ||
+		!csp_yaml_parse_uint("netmask", data->netmask, csp_id_get_host_bits(), &netmask)) {
+		return;
+	}
 
 	/* If dfl_addr is passed, we can either readout or override */
 	if ((dfl_addr != NULL) && (data->is_dfl)) {
@@ -63,14 +85,19 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			return;
 		}
 
+		unsigned int baudrate;
+		if (!csp_yaml_parse_uint("baudrate", data->baudrate, INT32_MAX, &baudrate)) {
+			return;
+		}
+
 		csp_usart_conf_t conf = {
 			.device = data->device,
-			.baudrate = atoi(data->baudrate),
+			.baudrate = baudrate,
 			.databits = 8,
 			.stopbits = 1,
 			.paritysetting = 0,
 		};
-		int error = csp_usart_open_and_add_kiss_interface(&conf, data->name, addr, &iface);
+		int error = csp_usart_open_and_add_kiss_interface(&conf, data->name, (uint16_t)addr, &iface);
 		if (error != CSP_ERR_NONE) {
 			return;
 		}
@@ -85,10 +112,23 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			return;
 		}
 
-		iface = malloc(sizeof(csp_iface_t));
+		unsigned int tun_dst;
+		unsigned int tun_src;
+		if (!csp_yaml_parse_uint("destination", data->destination, csp_id_get_max_nodeid(), &tun_dst) ||
+			!csp_yaml_parse_uint("source", data->source, csp_id_get_max_nodeid(), &tun_src)) {
+			return;
+		}
+
+		iface = calloc(1, sizeof(csp_iface_t));
 		csp_if_tun_conf_t * ifconf = malloc(sizeof(csp_if_tun_conf_t));
-		ifconf->tun_dst = atoi(data->destination);
-		ifconf->tun_src = atoi(data->source);
+		if ((iface == NULL) || (ifconf == NULL)) {
+			csp_print(CSP_LL_ERROR, "tun: out of memory\n");
+			free(iface);
+			free(ifconf);
+			return;
+		}
+		ifconf->tun_dst = (int)tun_dst;
+		ifconf->tun_src = (int)tun_src;
 
 		csp_if_tun_init(iface, ifconf);
 	}
@@ -101,12 +141,24 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			return;
 		}
 
-		iface = malloc(sizeof(csp_iface_t));
-		memset(iface, 0, sizeof(csp_iface_t));
+		unsigned int lport;
+		unsigned int rport;
+		if (!csp_yaml_parse_uint("listen_port", data->listen_port, UINT16_MAX, &lport) ||
+			!csp_yaml_parse_uint("remote_port", data->remote_port, UINT16_MAX, &rport)) {
+			return;
+		}
+
+		iface = calloc(1, sizeof(csp_iface_t));
 		csp_if_udp_conf_t * udp_conf = malloc(sizeof(csp_if_udp_conf_t));
+		if ((iface == NULL) || (udp_conf == NULL)) {
+			csp_print(CSP_LL_ERROR, "udp: out of memory\n");
+			free(iface);
+			free(udp_conf);
+			return;
+		}
 		udp_conf->host = data->server;
-		udp_conf->lport = atoi(data->listen_port);
-		udp_conf->rport = atoi(data->remote_port);
+		udp_conf->lport = (int)lport;
+		udp_conf->rport = (int)rport;
 		csp_if_udp_init(iface, udp_conf);
 
 	}
@@ -127,7 +179,11 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			promisc = (strcmp("true", data->promisc) == 0) ? 1 : 0;
 		}
 
-		csp_zmqhub_init_filter2(data->name, data->server, addr, atoi(data->netmask), promisc, &iface, NULL, CSP_ZMQPROXY_SUBSCRIBE_PORT, CSP_ZMQPROXY_PUBLISH_PORT);
+		int error = csp_zmqhub_init_filter2(data->name, data->server, (uint16_t)addr, (uint16_t)netmask, promisc, &iface, NULL, CSP_ZMQPROXY_SUBSCRIBE_PORT, CSP_ZMQPROXY_PUBLISH_PORT);
+		if (error != CSP_ERR_NONE) {
+			csp_print(CSP_LL_ERROR, "failed to add ZMQ interface [%s], error: %d\n", data->server, error);
+			return;
+		}
 
 	}
 #endif
@@ -142,7 +198,7 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			return;
 		}
 
-		int error = csp_can_socketcan_open_and_add_interface(data->device, data->name, addr, 1000000, true, &iface);
+		int error = csp_can_socketcan_open_and_add_interface(data->device, data->name, (uint16_t)addr, 1000000, true, &iface);
 		if (error != CSP_ERR_NONE) {
 			csp_print(CSP_LL_ERROR, "failed to add CAN interface [%s], error: %d", data->device, error);
 			return;
@@ -157,8 +213,8 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 		return;
     }
 
-	iface->addr = addr;
-	iface->netmask = atoi(data->netmask);
+	iface->addr = (uint16_t)addr;
+	iface->netmask = (uint16_t)netmask;
 	iface->name = strdup(data->name);
 	iface->is_default = (data->is_dfl) ? 1 : 0;
 

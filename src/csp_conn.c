@@ -493,8 +493,21 @@ void csp_conn_print_table(void) {
 
 #if (CSP_HAVE_STDIO)
 #include <stdio.h> // snprintf
+#include <string.h> // memchr, memcpy
 
 int csp_conn_print_table_str(char * str_buf, int str_size) {
+
+	if ((str_buf == NULL) || (str_size <= 0)) {
+		return CSP_ERR_INVAL;
+	}
+
+	/* Append after the text already in the buffer, which must end within str_size */
+	size_t size = (size_t)str_size;
+	const char * end = memchr(str_buf, '\0', size);
+	if (end == NULL) {
+		return CSP_ERR_INVAL;
+	}
+	size_t used = (size_t)(end - str_buf);
 
 	/* Display up to 10 connections */
 	unsigned int start = (CSP_CONN_MAX > 10) ? (CSP_CONN_MAX - 10) : 0;
@@ -502,12 +515,22 @@ int csp_conn_print_table_str(char * str_buf, int str_size) {
 	for (unsigned int i = start; i < CSP_CONN_MAX; i++) {
 		csp_conn_t * conn = &arr_conn[i];
 		char buf[100];
-		snprintf(buf, sizeof(buf), "[%02u %p] S:%u, %u -> %u, %u -> %u (%u)\n",
-				 i, (void *)conn, conn->state, conn->idin.src, conn->idin.dst,
-				 conn->idin.dport, conn->idin.sport, conn->sport_outgoing);
+		int len = snprintf(buf, sizeof(buf), "[%02u %p] S:%u, %u -> %u, %u -> %u (%u)\n",
+						   i, (void *)conn, conn->state, conn->idin.src, conn->idin.dst,
+						   conn->idin.dport, conn->idin.sport, conn->sport_outgoing);
+		if (len < 0) {
+			break;
+		}
 
-		strncat(str_buf, buf, str_size);
-		if ((str_size -= strlen(buf)) <= 0) {
+		/* Copy what fits and keep one byte for the terminator */
+		size_t line = ((size_t)len < sizeof(buf)) ? (size_t)len : (sizeof(buf) - 1);
+		size_t room = size - 1 - used;
+		size_t copy = (line < room) ? line : room;
+		memcpy(&str_buf[used], buf, copy);
+		used += copy;
+		str_buf[used] = '\0';
+
+		if (copy < line) {
 			break;
 		}
 	}

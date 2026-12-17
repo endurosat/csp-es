@@ -37,6 +37,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           path: libcsp-zephyr
           repository: yashi/libcsp-zephyr
 
@@ -59,7 +60,7 @@ jobs:
           git diff -w
 
       - name: Setup Zephyr
-        uses: zephyrproject-rtos/action-zephyr-setup@v1
+        uses: zephyrproject-rtos/action-zephyr-setup@cc223fe61661d8573c1cd3f95f72f90cce729ae9 # v1.0.16
         with:
           app-path: libcsp-zephyr
           toolchains: arm-zephyr-eabi

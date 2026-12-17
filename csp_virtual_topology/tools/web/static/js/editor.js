@@ -1108,7 +1108,7 @@ class TopologyEditor {
                 const subnetName = nodeId.replace('subnet_', '');
                 this.selectSubnet(subnetName);
                 menuItems.push({
-                    label: `<i class="bi bi-plus-circle"></i> Add Node to "${subnetName}"`,
+                    label: `<i class="bi bi-plus-circle"></i> Add Node to "${escapeHtml(subnetName)}"`,
                     action: () => this.addNodeToSubnet(subnetName)
                 });
                 menuItems.push({ divider: true });
@@ -1676,11 +1676,10 @@ class TopologyEditor {
         const statusEl = document.getElementById('editor-autosave-status');
         if (!statusEl) return;
 
-        if (isError) {
-            statusEl.innerHTML = `<span class="text-danger">${message}</span>`;
-        } else {
-            statusEl.innerHTML = `<span class="text-info">${message}</span>`;
-        }
+        const text = document.createElement('span');
+        text.className = isError ? 'text-danger' : 'text-info';
+        text.textContent = message;
+        statusEl.replaceChildren(text);
 
         // Clear after 5 seconds
         setTimeout(() => {
@@ -1715,12 +1714,12 @@ class TopologyEditor {
             html += `
                 <div class="list-group-item py-1 px-2 ${isSelected ? 'active' : ''}" style="display: flex; justify-content: space-between; align-items: center;">
                     <a href="#" style="flex: 1; text-decoration: none; color: inherit;"
-                       onclick="topologyEditor.selectNode('${node.name}'); return false;">
-                        <span><i class="bi bi-cpu"></i> ${node.name}</span>
+                       onclick="topologyEditor.selectNode(${jsArg(node.name)}); return false;">
+                        <span><i class="bi bi-cpu"></i> ${escapeHtml(node.name)}</span>
                         <span class="badge bg-secondary ms-2">${ifaceCount}</span>
                     </a>
                     <button class="btn btn-sm btn-outline-danger" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;"
-                            onclick="topologyEditor.deleteNode('${node.name}'); return false;"
+                            onclick="topologyEditor.deleteNode(${jsArg(node.name)}); return false;"
                             title="Delete node">
                         <i class="bi bi-trash"></i>
                     </button>
@@ -1754,12 +1753,12 @@ class TopologyEditor {
             html += `
                 <div class="list-group-item py-1 px-2 ${isSelected ? 'active' : ''}" style="display: flex; justify-content: space-between; align-items: center;">
                     <a href="#" style="flex: 1; text-decoration: none; color: inherit;"
-                       onclick="topologyEditor.selectSubnet('${subnet.name}'); return false;">
-                        <span><i class="bi bi-diagram-3" style="color: ${color}"></i> ${subnet.name}</span>
+                       onclick="topologyEditor.selectSubnet(${jsArg(subnet.name)}); return false;">
+                        <span><i class="bi bi-diagram-3" style="color: ${color}"></i> ${escapeHtml(subnet.name)}</span>
                         <span class="badge bg-secondary ms-2">${connectedNodes}</span>
                     </a>
                     <button class="btn btn-sm btn-outline-danger" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;"
-                            onclick="topologyEditor.deleteSubnet('${subnet.name}'); return false;"
+                            onclick="topologyEditor.deleteSubnet(${jsArg(subnet.name)}); return false;"
                             title="Delete subnet">
                         <i class="bi bi-trash"></i>
                     </button>
@@ -1863,7 +1862,7 @@ class TopologyEditor {
 
         const subnets = this.topology.topology.zmq_proxies;
         const subnetOptions = subnets.map(s =>
-            `<option value="${s.name}">${s.name}</option>`
+            `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`
         ).join('');
 
         let interfacesHtml = '';
@@ -1888,9 +1887,9 @@ class TopologyEditor {
 
                     subnetInfo = `
                         <div class="alert alert-secondary py-1 px-2 mb-1 small">
-                            <i class="bi bi-diagram-3"></i> <strong>${subnet.name}:</strong>
-                            [${subnetPrefix}]/${nodeAddr} = <strong>${fullAddress}</strong> (${fullAddrHex})
-                            <span class="text-muted">Netmask: /${netmask}</span>
+                            <i class="bi bi-diagram-3"></i> <strong>${escapeHtml(subnet.name)}:</strong>
+                            [${escapeHtml(subnetPrefix)}]/${escapeHtml(nodeAddr)} = <strong>${fullAddress}</strong> (${fullAddrHex})
+                            <span class="text-muted">Netmask: /${escapeHtml(netmask)}</span>
                         </div>
                     `;
                 }
@@ -1902,36 +1901,36 @@ class TopologyEditor {
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <div class="flex-grow-1">
                                 <label class="form-label small mb-0">Name</label>
-                                <input type="text" class="form-control form-control-sm" value="${iface.name}" style="color: ${color}; font-weight: bold;"
-                                       onchange="topologyEditor.updateInterface('${node.name}', ${idx}, {name: this.value})">
+                                <input type="text" class="form-control form-control-sm" value="${escapeHtml(iface.name)}" style="color: ${color}; font-weight: bold;"
+                                       onchange="topologyEditor.updateInterface(${jsArg(node.name)}, ${idx}, {name: this.value})">
                             </div>
-                            <button class="btn btn-sm btn-outline-danger ms-2" onclick="topologyEditor.removeInterface('${node.name}', ${idx})" title="Remove interface">
+                            <button class="btn btn-sm btn-outline-danger ms-2" onclick="topologyEditor.removeInterface(${jsArg(node.name)}, ${idx})" title="Remove interface">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
                         <div class="mb-1">
                             <label class="form-label small mb-0">Subnet</label>
-                            <select class="form-select form-select-sm" onchange="topologyEditor.updateInterface('${node.name}', ${idx}, {zmq_proxy: this.value})">
+                            <select class="form-select form-select-sm" onchange="topologyEditor.updateInterface(${jsArg(node.name)}, ${idx}, {zmq_proxy: this.value})">
                                 <option value="">-- No Subnet --</option>
-                                ${subnets.map(s => `<option value="${s.name}" ${iface.zmq_proxy === s.name ? 'selected' : ''}>${s.name}</option>`).join('')}
+                                ${subnets.map(s => `<option value="${escapeHtml(s.name)}" ${iface.zmq_proxy === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
                             </select>
                         </div>
                         ${subnetInfo}
                         <div class="row g-1 mb-1">
                             <div class="col-6">
                                 <label class="form-label small mb-0">Address</label>
-                                <input type="number" class="form-control form-control-sm" value="${iface.address}"
-                                       onchange="topologyEditor.updateInterface('${node.name}', ${idx}, {address: this.value})">
+                                <input type="number" class="form-control form-control-sm" value="${escapeHtml(iface.address)}"
+                                       onchange="topologyEditor.updateInterface(${jsArg(node.name)}, ${idx}, {address: this.value})">
                             </div>
                             <div class="col-6">
                                 <label class="form-label small mb-0">Netmask</label>
-                                <input type="number" class="form-control form-control-sm" value="${iface.netmask}" min="1" max="14" readonly disabled
+                                <input type="number" class="form-control form-control-sm" value="${escapeHtml(iface.netmask)}" min="1" max="14" readonly disabled
                                        title="Netmask is inherited from subnet">
                             </div>
                         </div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" ${iface.is_default ? 'checked' : ''}
-                                   onchange="topologyEditor.updateInterface('${node.name}', ${idx}, {is_default: this.checked})">
+                                   onchange="topologyEditor.updateInterface(${jsArg(node.name)}, ${idx}, {is_default: this.checked})">
                             <label class="form-check-label small">Default interface</label>
                         </div>
                     </div>
@@ -1940,18 +1939,18 @@ class TopologyEditor {
         });
 
         container.innerHTML = `
-            <h6 class="mb-3"><i class="bi bi-cpu"></i> Node: ${node.name}</h6>
+            <h6 class="mb-3"><i class="bi bi-cpu"></i> Node: ${escapeHtml(node.name)}</h6>
 
             <div class="mb-3">
                 <label class="form-label small">Name</label>
-                <input type="text" class="form-control form-control-sm" id="prop-node-name" value="${node.name}"
-                       onchange="topologyEditor.updateNode('${node.name}', {name: this.value})">
+                <input type="text" class="form-control form-control-sm" id="prop-node-name" value="${escapeHtml(node.name)}"
+                       onchange="topologyEditor.updateNode(${jsArg(node.name)}, {name: this.value})">
             </div>
 
             <div class="mb-3">
                 <label class="form-label small">Description</label>
-                <input type="text" class="form-control form-control-sm" value="${node.description || ''}"
-                       onchange="topologyEditor.updateNode('${node.name}', {description: this.value})">
+                <input type="text" class="form-control form-control-sm" value="${escapeHtml(node.description || '')}"
+                       onchange="topologyEditor.updateNode(${jsArg(node.name)}, {description: this.value})">
             </div>
 
             <hr>
@@ -1969,8 +1968,8 @@ class TopologyEditor {
                                 <i class="bi bi-plus"></i> Add
                             </button>
                             <ul class="dropdown-menu">
-                                <li><a class="dropdown-item" href="#" onclick="topologyEditor.addInterface('${node.name}'); return false;">Unassigned</a></li>
-                                ${subnets.map(s => `<li><a class="dropdown-item" href="#" onclick="topologyEditor.addInterface('${node.name}', '${s.name}'); return false;">${s.name}</a></li>`).join('')}
+                                <li><a class="dropdown-item" href="#" onclick="topologyEditor.addInterface(${jsArg(node.name)}); return false;">Unassigned</a></li>
+                                ${subnets.map(s => `<li><a class="dropdown-item" href="#" onclick="topologyEditor.addInterface(${jsArg(node.name)}, ${jsArg(s.name)}); return false;">${escapeHtml(s.name)}</a></li>`).join('')}
                             </ul>
                         </div>
                     </div>
@@ -1991,7 +1990,7 @@ class TopologyEditor {
 
             <hr>
 
-            <button class="btn btn-sm btn-outline-danger w-100" onclick="topologyEditor.deleteNode('${node.name}')">
+            <button class="btn btn-sm btn-outline-danger w-100" onclick="topologyEditor.deleteNode(${jsArg(node.name)})">
                 <i class="bi bi-trash"></i> Delete Node
             </button>
         `;
@@ -2032,13 +2031,13 @@ class TopologyEditor {
             routingEntriesHtml = routingTable.map((route, idx) => {
                 const destStr = route.netmask === 0 ? 'default' : `${route.address}/${route.netmask}`;
                 const viaStr = route.via === 0 ? 'direct' : `via ${route.via}`;
-                const comment = route.comment ? `<div class="text-muted small">${route.comment}</div>` : '';
+                const comment = route.comment ? `<div class="text-muted small">${escapeHtml(route.comment)}</div>` : '';
 
                 return `
                     <div class="card mb-2 routing-entry"
                          draggable="true"
                          data-route-index="${idx}"
-                         data-node-name="${node.name}"
+                         data-node-name="${escapeHtml(node.name)}"
                          ondragstart="topologyEditor.handleRouteDragStart(event)"
                          ondragover="topologyEditor.handleRouteDragOver(event)"
                          ondrop="topologyEditor.handleRouteDrop(event)"
@@ -2051,12 +2050,12 @@ class TopologyEditor {
                                 </div>
                                 <div class="flex-grow-1">
                                     <div class="d-flex align-items-center">
-                                        <code class="small">${destStr} → ${route.interface} ${viaStr}</code>
+                                        <code class="small">${escapeHtml(destStr)} → ${escapeHtml(route.interface)} ${escapeHtml(viaStr)}</code>
                                     </div>
                                     ${comment}
                                 </div>
                                 <div class="btn-group btn-group-sm ms-2">
-                                    <button class="btn btn-outline-danger btn-sm" onclick="topologyEditor.deleteRoutingEntry('${node.name}', ${idx}); event.stopPropagation();" title="Delete route">
+                                    <button class="btn btn-outline-danger btn-sm" onclick="topologyEditor.deleteRoutingEntry(${jsArg(node.name)}, ${idx}); event.stopPropagation();" title="Delete route">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -2078,7 +2077,7 @@ class TopologyEditor {
                     <div class="small">
                         ${allIssues.map(issue => `
                             <div class="mb-1">
-                                <i class="bi bi-exclamation-triangle"></i> ${issue.message}
+                                <i class="bi bi-exclamation-triangle"></i> ${escapeHtml(issue.message)}
                             </div>
                         `).join('')}
                     </div>
@@ -2093,14 +2092,14 @@ class TopologyEditor {
                         <i class="bi bi-gear"></i> Actions
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#" onclick="topologyEditor.showAddRouteDialog('${node.name}'); return false;">
+                        <li><a class="dropdown-item" href="#" onclick="topologyEditor.showAddRouteDialog(${jsArg(node.name)}); return false;">
                             <i class="bi bi-plus"></i> Add Route
                         </a></li>
-                        <li><a class="dropdown-item" href="#" onclick="topologyEditor.autoConfigureNodeRouting('${node.name}'); return false;">
+                        <li><a class="dropdown-item" href="#" onclick="topologyEditor.autoConfigureNodeRouting(${jsArg(node.name)}); return false;">
                             <i class="bi bi-magic"></i> Auto-Configure
                         </a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="#" onclick="topologyEditor.clearRoutingTable('${node.name}'); return false;">
+                        <li><a class="dropdown-item text-danger" href="#" onclick="topologyEditor.clearRoutingTable(${jsArg(node.name)}); return false;">
                             <i class="bi bi-trash"></i> Clear All
                         </a></li>
                     </ul>
@@ -2129,15 +2128,15 @@ class TopologyEditor {
                     <div class="d-flex align-items-start">
                         <i class="${iconClass} me-2 mt-1"></i>
                         <div class="flex-grow-1">
-                            <div class="fw-bold small">${suggestion.title}</div>
-                            <div class="text-muted small">${suggestion.description}</div>
+                            <div class="fw-bold small">${escapeHtml(suggestion.title)}</div>
+                            <div class="text-muted small">${escapeHtml(suggestion.description)}</div>
                         </div>
                     </div>
                     <div class="d-flex gap-1 mt-2">
-                        <button class="btn btn-sm btn-primary" onclick="topologyEditor.applySuggestion('${nodeName}', ${JSON.stringify(suggestion).replace(/"/g, '&quot;')}); return false;">
+                        <button class="btn btn-sm btn-primary" onclick="topologyEditor.applySuggestion(${jsArg(nodeName)}, ${JSON.stringify(suggestion).replace(/"/g, '&quot;')}); return false;">
                             <i class="bi bi-check"></i> Apply
                         </button>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="topologyEditor.dismissSuggestion('${nodeName}', '${suggestion.id}'); return false;">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="topologyEditor.dismissSuggestion(${jsArg(nodeName)}, ${jsArg(suggestion.id)}); return false;">
                             Dismiss
                         </button>
                     </div>
@@ -2156,7 +2155,7 @@ class TopologyEditor {
 
         // Build interface options
         const interfaceOptions = node.interfaces.map(iface =>
-            `<option value="${iface.name}">${iface.name} (${iface.address})</option>`
+            `<option value="${escapeHtml(iface.name)}">${escapeHtml(iface.name)} (${escapeHtml(iface.address)})</option>`
         ).join('');
 
         if (node.interfaces.length === 0) {
@@ -2202,7 +2201,7 @@ class TopologyEditor {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="button" class="btn btn-primary" onclick="topologyEditor.addRouteFromDialog('${nodeName}')">Add Route</button>
+                            <button type="button" class="btn btn-primary" onclick="topologyEditor.addRouteFromDialog(${jsArg(nodeName)})">Add Route</button>
                         </div>
                     </div>
                 </div>
@@ -2299,8 +2298,8 @@ class TopologyEditor {
         if (connectedNodes.length > 0) {
             nodesHtml = connectedNodes.map(cn => `
                 <div class="small mb-1">
-                    <i class="bi bi-cpu"></i> ${cn.node}
-                    (${cn.interfaces.map(i => `${i.name}:${i.address}`).join(', ')})
+                    <i class="bi bi-cpu"></i> ${escapeHtml(cn.node)}
+                    (${escapeHtml(cn.interfaces.map(i => `${i.name}:${i.address}`).join(', '))})
                 </div>
             `).join('');
         } else {
@@ -2310,24 +2309,24 @@ class TopologyEditor {
         const color = this.getSubnetColor(subnet.name);
 
         container.innerHTML = `
-            <h6 class="mb-3"><i class="bi bi-diagram-3" style="color: ${color}"></i> Subnet: ${subnet.name}</h6>
+            <h6 class="mb-3"><i class="bi bi-diagram-3" style="color: ${color}"></i> Subnet: ${escapeHtml(subnet.name)}</h6>
 
             <div class="mb-3">
                 <label class="form-label small">Name</label>
-                <input type="text" class="form-control form-control-sm" value="${subnet.name}"
-                       onchange="topologyEditor.updateSubnet('${subnet.name}', {name: this.value})">
+                <input type="text" class="form-control form-control-sm" value="${escapeHtml(subnet.name)}"
+                       onchange="topologyEditor.updateSubnet(${jsArg(subnet.name)}, {name: this.value})">
             </div>
 
             <div class="row g-2 mb-3">
                 <div class="col-6">
                     <label class="form-label small" title="Network prefix combined with node address to form fully-qualified CSP address">Subnet Prefix</label>
-                    <input type="number" class="form-control form-control-sm" value="${subnet.subnet_prefix || 0}"
-                           onchange="topologyEditor.updateSubnet('${subnet.name}', {subnet_prefix: this.value})">
+                    <input type="number" class="form-control form-control-sm" value="${escapeHtml(subnet.subnet_prefix || 0)}"
+                           onchange="topologyEditor.updateSubnet(${jsArg(subnet.name)}, {subnet_prefix: this.value})">
                 </div>
                 <div class="col-6">
                     <label class="form-label small">Netmask</label>
-                    <input type="number" class="form-control form-control-sm" value="${subnet.netmask || 8}" min="1" max="14"
-                           onchange="topologyEditor.updateSubnet('${subnet.name}', {netmask: this.value})">
+                    <input type="number" class="form-control form-control-sm" value="${escapeHtml(subnet.netmask || 8)}" min="1" max="14"
+                           onchange="topologyEditor.updateSubnet(${jsArg(subnet.name)}, {netmask: this.value})">
                 </div>
             </div>
 
@@ -2338,13 +2337,13 @@ class TopologyEditor {
             <div class="row g-2 mb-3">
                 <div class="col-6">
                     <label class="form-label small">Subscribe Port</label>
-                    <input type="number" class="form-control form-control-sm" value="${subnet.subscribe_port || 6000}"
-                           onchange="topologyEditor.updateSubnet('${subnet.name}', {subscribe_port: this.value})">
+                    <input type="number" class="form-control form-control-sm" value="${escapeHtml(subnet.subscribe_port || 6000)}"
+                           onchange="topologyEditor.updateSubnet(${jsArg(subnet.name)}, {subscribe_port: this.value})">
                 </div>
                 <div class="col-6">
                     <label class="form-label small">Publish Port</label>
-                    <input type="number" class="form-control form-control-sm" value="${subnet.publish_port || 7000}"
-                           onchange="topologyEditor.updateSubnet('${subnet.name}', {publish_port: this.value})">
+                    <input type="number" class="form-control form-control-sm" value="${escapeHtml(subnet.publish_port || 7000)}"
+                           onchange="topologyEditor.updateSubnet(${jsArg(subnet.name)}, {publish_port: this.value})">
                 </div>
             </div>
 
@@ -2355,7 +2354,7 @@ class TopologyEditor {
 
             <hr>
 
-            <button class="btn btn-sm btn-outline-danger w-100" onclick="topologyEditor.deleteSubnet('${subnet.name}')">
+            <button class="btn btn-sm btn-outline-danger w-100" onclick="topologyEditor.deleteSubnet(${jsArg(subnet.name)})">
                 <i class="bi bi-trash"></i> Delete Subnet
             </button>
         `;
@@ -2817,7 +2816,7 @@ class TopologyEditor {
             html += `
                 <div class="validation-item validation-error" ${clickAttr}>
                     <i class="bi bi-x-circle-fill text-danger"></i>
-                    ${targetLabel}${err.message}
+                    ${targetLabel}${escapeHtml(err.message)}
                 </div>
             `;
         });
@@ -2828,7 +2827,7 @@ class TopologyEditor {
             html += `
                 <div class="validation-item validation-warning" ${clickAttr}>
                     <i class="bi bi-exclamation-triangle-fill text-warning"></i>
-                    ${targetLabel}${warn.message}
+                    ${targetLabel}${escapeHtml(warn.message)}
                 </div>
             `;
         });
@@ -2841,9 +2840,9 @@ class TopologyEditor {
      */
     buildValidationClickAttr(item) {
         if (item.nodeName) {
-            return `onclick="topologyEditor.focusOnNode('${item.nodeName}')" style="cursor:pointer"`;
+            return `onclick="topologyEditor.focusOnNode(${jsArg(item.nodeName)})" style="cursor:pointer"`;
         } else if (item.subnetName) {
-            return `onclick="topologyEditor.focusOnSubnet('${item.subnetName}')" style="cursor:pointer"`;
+            return `onclick="topologyEditor.focusOnSubnet(${jsArg(item.subnetName)})" style="cursor:pointer"`;
         }
         return '';
     }
@@ -2853,9 +2852,9 @@ class TopologyEditor {
      */
     buildValidationTargetLabel(item) {
         if (item.nodeName) {
-            return `<span class="validation-target">${item.nodeName}</span>`;
+            return `<span class="validation-target">${escapeHtml(item.nodeName)}</span>`;
         } else if (item.subnetName) {
-            return `<span class="validation-target">${item.subnetName}</span>`;
+            return `<span class="validation-target">${escapeHtml(item.subnetName)}</span>`;
         }
         return '';
     }

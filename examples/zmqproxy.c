@@ -231,7 +231,12 @@ int main(int argc, char ** argv) {
 				debug = 1;
 				break;
 			case 'v':
-				csp_conf.version = atoi(optarg);
+				/* CSP version 1 or 2 */
+				if ((strcmp(optarg, "1") != 0) && (strcmp(optarg, "2") != 0)) {
+					fprintf(stderr, "invalid CSP version: %s (1 or 2)\n", optarg);
+					exit(EXIT_FAILURE);
+				}
+				csp_conf.version = (uint8_t)(optarg[0] - '0');
 				break;
 			case 's':
 				sub_str = optarg;

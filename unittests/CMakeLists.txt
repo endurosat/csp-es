@@ -14,6 +14,7 @@ if(CHECK_FOUND)
     conn_close_race.c
     can_pbuf.c
     can_tx_error.c
+    conn_print_table.c
   )
 
   # Register with CTest so `ctest` can discover and run the binary.
