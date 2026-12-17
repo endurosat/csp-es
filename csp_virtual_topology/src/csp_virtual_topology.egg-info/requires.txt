@@ -1,7 +1,7 @@
 pyzmq>=25.0.0
 flask>=3.0.0
 flask-socketio>=5.3.0
-werkzeug<3.1.0,>=3.0.0
+werkzeug>=3.1.6
 graphviz>=0.20.0
 
 [dev]

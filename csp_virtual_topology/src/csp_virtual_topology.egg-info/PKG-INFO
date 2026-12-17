@@ -9,19 +9,17 @@ Classifier: Development Status :: 4 - Beta
 Classifier: Intended Audience :: Developers
 Classifier: License :: OSI Approved :: MIT License
 Classifier: Programming Language :: Python :: 3
-Classifier: Programming Language :: Python :: 3.8
-Classifier: Programming Language :: Python :: 3.9
 Classifier: Programming Language :: Python :: 3.10
 Classifier: Programming Language :: Python :: 3.11
 Classifier: Programming Language :: Python :: 3.12
 Classifier: Topic :: Software Development :: Libraries
 Classifier: Topic :: System :: Networking
-Requires-Python: >=3.8.1
+Requires-Python: >=3.10
 Description-Content-Type: text/markdown
 Requires-Dist: pyzmq>=25.0.0
 Requires-Dist: flask>=3.0.0
 Requires-Dist: flask-socketio>=5.3.0
-Requires-Dist: werkzeug<3.1.0,>=3.0.0
+Requires-Dist: werkzeug>=3.1.6
 Requires-Dist: graphviz>=0.20.0
 Provides-Extra: dev
 Requires-Dist: pytest>=7.0.0; extra == "dev"
