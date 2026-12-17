@@ -20,7 +20,7 @@ This document describes the technology stack, architecture, and high-level desig
   - `pthread`: POSIX threads for concurrent tasks
 
 #### 2. Orchestration Layer (Python)
-- **Language**: Python 3.8+
+- **Language**: Python 3.10+
 - **Package Manager**: pip/uv
 - **Key Libraries**:
   - `pyzmq>=25.0.0`: ZeroMQ Python bindings

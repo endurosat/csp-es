@@ -114,8 +114,7 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install uv (fast Python package/venv manager) from its official image,
 # pinned by version and digest
-COPY --from=ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 /uv /uvx /root/.local/bin/
-ENV PATH="/root/.local/bin:${PATH}"
+COPY --from=ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 /uv /uvx /usr/local/bin/
 # Store uv-managed Pythons in a world-accessible location so --user runs work
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python
 
@@ -156,6 +155,12 @@ RUN chmod -R a+rX /opt/venv
 # Make the docs/default venv (py3.11) the system-wide python3 fallback
 # so that existing scripts using bare `python3` keep working.
 ENV PATH="/opt/venv/py3.11/bin:${PATH}"
+
+# Run as an unprivileged user by default. The documented commands pass
+# --user $(id -u):$(id -g), which overrides this, so files written to the
+# mounted workspace keep the host user's ownership either way.
+RUN useradd --create-home --uid 1000 --shell /bin/bash builder
+USER builder
 
 WORKDIR /workspace
 CMD ["/bin/bash"]
