@@ -515,6 +515,7 @@
     <script src="https://unpkg.com/vis-network@9.1.6/dist/vis-network.min.js"></script>
 
     <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/escape.js') }}?v={{ cache_bust }}"></script>
     <script src="{{ url_for('static', filename='js/dashboard.js') }}?v={{ cache_bust }}"></script>
     <script src="{{ url_for('static', filename='js/routing-analyzer.js') }}?v={{ cache_bust }}"></script>
     <script src="{{ url_for('static', filename='js/routing-suggestions.js') }}?v={{ cache_bust }}"></script>

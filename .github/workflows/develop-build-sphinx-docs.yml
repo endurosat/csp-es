@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup packages on Linux
         if: ${{ runner.os == 'Linux' }}
@@ -32,7 +34,7 @@ jobs:
           cmake --build build-docs
 
       - name: Deploy
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         if: ${{ github.event_name == 'push' }}
         with:
           publish_branch: gh-pages

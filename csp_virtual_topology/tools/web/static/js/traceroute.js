@@ -287,7 +287,7 @@ function displaySingleTrace(trace) {
 
     // Build HTML - status box first
     let html = `<div class="alert ${summaryClass} mb-2 p-2">`;
-    html += `<small><i class="bi bi-${summaryIcon}"></i> ${summaryText}</small>`;
+    html += `<small><i class="bi bi-${summaryIcon}"></i> ${escapeHtml(summaryText)}</small>`;
     html += `<br><small class="text-muted">Actual route: ${hopCount} hop${hopCount !== 1 ? 's' : ''}`;
     if (promiscuousHops.length > 0) {
         html += ` | Promiscuous captures: ${promiscuousHops.length}`;
@@ -353,11 +353,11 @@ function displaySingleTrace(trace) {
 
         html += `<tr class="${rowClass}">`;
         html += `<td><strong>${hopNumber}</strong></td>`;
-        html += `<td>${hop.node_addr}${isDelivered ? ' 🎯' : ''}</td>`;
-        html += `<td><code class="small">${ifaceDisplay}</code></td>`;
-        html += `<td>${displayAction.icon} <small>${displayAction.label}</small></td>`;
-        html += `<td><small>${displayAction.code}</small></td>`;
-        html += `<td>${via}</td>`;
+        html += `<td>${escapeHtml(hop.node_addr)}${isDelivered ? ' 🎯' : ''}</td>`;
+        html += `<td><code class="small">${escapeHtml(ifaceDisplay)}</code></td>`;
+        html += `<td>${escapeHtml(displayAction.icon)} <small>${escapeHtml(displayAction.label)}</small></td>`;
+        html += `<td><small>${escapeHtml(displayAction.code)}</small></td>`;
+        html += `<td>${escapeHtml(via)}</td>`;
         html += '</tr>';
 
         hopNumber++;
@@ -370,11 +370,11 @@ function displaySingleTrace(trace) {
 
         html += `<tr style="opacity: 0.4; font-style: italic;">`;
         html += `<td><small class="text-muted">—</small></td>`;
-        html += `<td>${hop.node_addr}</td>`;
-        html += `<td><code class="small">${hop.iface}</code></td>`;
-        html += `<td>${action.icon} <small>${action.label}</small></td>`;
-        html += `<td><small>${action.code}</small></td>`;
-        html += `<td>${via}</td>`;
+        html += `<td>${escapeHtml(hop.node_addr)}</td>`;
+        html += `<td><code class="small">${escapeHtml(hop.iface)}</code></td>`;
+        html += `<td>${escapeHtml(action.icon)} <small>${escapeHtml(action.label)}</small></td>`;
+        html += `<td><small>${escapeHtml(action.code)}</small></td>`;
+        html += `<td>${escapeHtml(via)}</td>`;
         html += '</tr>';
     });
 
@@ -557,7 +557,9 @@ function updateBatchProgress(current, total, message) {
     if (progressBar) {
         progressBar.style.width = `${percent}%`;
         progressBar.setAttribute('aria-valuenow', percent);
-        progressBar.innerHTML = `<small>${percent}%</small>`;
+        const label = document.createElement('small');
+        label.textContent = `${percent}%`;
+        progressBar.replaceChildren(label);
     }
 
     if (progressText) {
@@ -600,8 +602,8 @@ function displayBatchResults(result) {
 
     // Build summary header
     let html = `<div class="alert alert-info mb-2 p-2">`;
-    html += `<small><strong>Source:</strong> ${result.src_node} | `;
-    html += `<strong>Tested:</strong> ${result.total_tests} interface combinations</small>`;
+    html += `<small><strong>Source:</strong> ${escapeHtml(result.src_node)} | `;
+    html += `<strong>Tested:</strong> ${escapeHtml(result.total_tests)} interface combinations</small>`;
     html += `</div>`;
 
     // Build HTML table
@@ -611,13 +613,13 @@ function displayBatchResults(result) {
     html += '<th class="small">Source Interface</th>';
 
     dstNodeList.forEach(node => {
-        html += `<th class="text-center small" style="min-width: 80px;"><small>${node}</small></th>`;
+        html += `<th class="text-center small" style="min-width: 80px;"><small>${escapeHtml(node)}</small></th>`;
     });
     html += '</tr></thead><tbody>';
 
     // Each row is a source interface
     srcIfaceList.forEach(srcIface => {
-        html += `<tr><th class="small">${srcIface}</th>`;
+        html += `<tr><th class="small">${escapeHtml(srcIface)}</th>`;
 
         dstNodeList.forEach(dstNode => {
             const results = matrix[srcIface] && matrix[srcIface][dstNode];
@@ -648,7 +650,7 @@ function displayBatchResults(result) {
                 // Make cell clickable to show details
                 const srcAddr = results[0].src_addr;
                 const dstAddr = results[0].dst_addr;
-                html += `<td class="text-center ${cellClass}" title="${title}" style="cursor: pointer;" onclick="showBatchTraceDetail(${srcAddr}, ${dstAddr}, '${dstNode}')">`;
+                html += `<td class="text-center ${cellClass}" title="${title}" style="cursor: pointer;" onclick="showBatchTraceDetail(${Number(srcAddr)}, ${Number(dstAddr)}, ${jsArg(dstNode)})">`;
                 html += `<small>${icon}</small>`;
 
                 // Show interface count if multiple
@@ -742,18 +744,28 @@ async function showBatchTraceDetail(srcAddr, dstAddr, dstNode) {
 }
 
 /**
+ * Replace the content of a container with an error message, as text
+ */
+function showErrorIn(container, message) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger mb-0';
+    const text = document.createElement('small');
+    text.textContent = message;
+    alert.appendChild(text);
+    container.replaceChildren(alert);
+}
+
+/**
  * Show error message in trace results
  */
 function showTraceError(message) {
-    const container = document.getElementById('trace-results');
-    container.innerHTML = `<div class="alert alert-danger mb-0"><small>${message}</small></div>`;
+    showErrorIn(document.getElementById('trace-results'), message);
 }
 
 /**
  * Show error message in batch results
  */
 function showBatchError(message) {
-    const container = document.getElementById('batch-results');
-    container.innerHTML = `<div class="alert alert-danger mb-0"><small>${message}</small></div>`;
+    showErrorIn(document.getElementById('batch-results'), message);
 }
 

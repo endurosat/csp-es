@@ -543,6 +543,14 @@ inline void csp_hex_dump(const char *desc, void *addr, int len) {}
 #if (CSP_HAVE_STDIO)
 /**
  * Print connection table to string.
+ *
+ * Appends up to 10 connections to the text already in str_buf, and truncates the
+ * table to fit: it never writes more than str_size bytes, terminator included.
+ *
+ * @param[in,out] str_buf string to append to, terminated within str_size bytes
+ * @param[in] str_size size of str_buf in bytes
+ * @return #CSP_ERR_NONE, or #CSP_ERR_INVAL if str_buf is NULL, str_size is not positive
+ *         or str_buf has no terminator within str_size bytes
  */
 int csp_conn_print_table_str(char * str_buf, int str_size);
 #else

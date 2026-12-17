@@ -924,18 +924,8 @@ class WebServer:
         @self.app.route('/api/logs/<node_name>')
         def get_log(node_name):
             try:
-                # Get topology name and sanitize it
-                topology_name = self.launcher.config.get('name', 'topology')
-                log_dir = self._sanitize_dirname(topology_name)
-
-                # Try subdirectory first (relative to cwd)
-                log_file = Path.cwd() / log_dir / f"{node_name}.log"
-
-                # Fallback to current directory if not found in subdirectory
-                if not log_file.exists():
-                    log_file = Path.cwd() / f"{node_name}.log"
-
-                if log_file.exists():
+                log_file = self._node_log_file(node_name)
+                if log_file is not None:
                     return send_file(str(log_file), as_attachment=True, download_name=f"{node_name}.log")
                 else:
                     return jsonify({'error': 'Log file not found'}), 404
@@ -1361,6 +1351,27 @@ class WebServer:
         sanitized = re.sub(r'[^a-zA-Z0-9_-]', '', sanitized)
         return sanitized
 
+    def _node_log_file(self, node_name):
+        """Return the log file of a node in the topology, or None.
+
+        The node name comes from the browser, so it is used in a path only when it
+        names a node of the loaded topology: no other file can be read.
+        """
+        nodes = self.launcher.config.get('nodes', [])
+        node_names = {node.get('name') for node in nodes}
+        if not isinstance(node_name, str) or node_name not in node_names:
+            return None
+
+        # Try subdirectory first (relative to cwd)
+        topology_name = self.launcher.config.get('name', 'topology')
+        log_file = Path.cwd() / self._sanitize_dirname(topology_name) / f"{node_name}.log"
+
+        # Fallback to current directory if not found in subdirectory
+        if not log_file.exists():
+            log_file = Path.cwd() / f"{node_name}.log"
+
+        return log_file if log_file.exists() else None
+
     def _get_node_status(self, node_name):
         """Get status of a specific node"""
         for proc in self.launcher.processes:
@@ -1508,17 +1519,8 @@ class WebServer:
             return
 
         def tail_log():
-            topology_name = self.launcher.config.get('name', 'topology')
-            log_dir = self._sanitize_dirname(topology_name)
-
-            # Try subdirectory first (relative to cwd)
-            log_file = Path.cwd() / log_dir / f"{node_name}.log"
-
-            # Fallback to current directory if not found in subdirectory
-            if not log_file.exists():
-                log_file = Path.cwd() / f"{node_name}.log"
-
-            if not log_file.exists():
+            log_file = self._node_log_file(node_name)
+            if log_file is None:
                 self.socketio.emit('log_update', {
                     'node': node_name,
                     'lines': ['Log file not found']
